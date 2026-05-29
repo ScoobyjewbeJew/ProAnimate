@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ProAnimate — Redesigned Frames</title>
+<style>
+:root{
+  --bg:#060607;
+  --canvas-bg:#ffffff;
+  --sidebar-bg:#0b0c0e;
+  --panel-bg:rgba(255,255,255,0.02);
+  --muted:#9aa6b8;
+  --text:#e9f2ff;
+  --accent:#4a8bff;
+  --accent-2:#6fa0ff;
+  --glass-border:rgba(255,255,255,0.04);
+  --radius:12px;
+  --topbar-h:56px;
+  --sidebar-w:380px;
+  --shadow-lg:0 18px 50px rgba(0,0,0,0.75);
+  --soft-shadow:0 10px 30px rgba(0,0,0,0.6);
+  --ui-font:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:var(--ui-font);-webkit-font-smoothing:antialiased;background:linear-gradient(180deg,var(--bg),#020203);color:var(--text)}
+button{font-family:inherit}
+#app{width:100vw;height:100vh;position:relative;overflow:hidden}
+#topBar{position:absolute;left:0;right:0;top:0;height:var(--topbar-h);display:flex;align-items:center;gap:12px;padding:8px 14px;z-index:120;background:linear-gradient(180deg,rgba(255,255,255,0.01),rgba(255,255,255,0));border-bottom:1px solid rgba(255,255,255,0.02);backdrop-filter:blur(6px)}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:15px}
+.header-actions{display:flex;gap:8px;align-items:center;margin-left:auto}
+.btn{background:linear-gradient(180deg,#0b0c0e,#0f1113);border:1px solid var(--glass-border);color:var(--text);padding:8px 12px;border-radius:10px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:8px;box-shadow:var(--soft-shadow)}
+.btn.icon{width:44px;height:44px;justify-content:center;border-radius:12px}
+#sidebar{position:absolute;left:0;top:var(--topbar-h);bottom:0;width:var(--sidebar-w);background:linear-gradient(180deg,var(--sidebar-bg),#070708);border-right:1px solid rgba(255,255,255,0.02);transform:translateX(-100%);transition:transform .26s cubic-bezier(.2,.9,.2,1);z-index:115;padding:14px;overflow:auto;backdrop-filter:blur(8px);box-shadow:var(--shadow-lg)}
+#sidebar.open{transform:translateX(0)}
+.sidebar-inner{display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--panel-bg);border-radius:var(--radius);padding:12px;border:1px solid rgba(255,255,255,0.02);box-shadow:0 6px 18px rgba(0,0,0,0.45)}
+.panel h3{font-size:12px;color:var(--muted);margin:0 0 10px;letter-spacing:0.6px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tool{padding:10px 12px;border-radius:10px;background:linear-gradient(180deg,#0b0c0e,#0f1113);border:1px solid rgba(255,255,255,0.02);cursor:pointer;font-size:13px;color:var(--text);display:inline-flex;align-items:center;gap:8px}
+.tool.active{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#001;font-weight:600;box-shadow:0 10px 30px rgba(74,139,255,0.12)}
+.color-row{display:flex;gap:10px;align-items:center}
+input[type="color"]{width:52px;height:52px;border-radius:10px;border:none;padding:0;box-shadow:inset 0 1px 0 rgba(255,255,255,0.02)}
+input[type="text"]{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:var(--text);font-size:14px}
+.slider-row{display:flex;gap:8px;align-items:center}
+.slider-row label{width:72px;color:var(--muted);font-size:13px}
+.presets{display:flex;gap:8px;flex-wrap:wrap}
+.preset{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02);cursor:pointer;font-size:13px;color:var(--text)}
+.recent-color-box{width:28px;height:28px;border-radius:6px;cursor:pointer;border:1px solid rgba(255,255,255,0.12);box-shadow:inset 0 0 4px rgba(0,0,0,0.4)}
+.ref-preview{height:160px;border-radius:10px;border:1px dashed rgba(255,255,255,0.03);background:rgba(255,255,255,0.01);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.muted{color:var(--muted);font-size:13px}
+#canvasContainer{position:absolute;top:var(--topbar-h);left:0;right:0;bottom:160px;display:flex;align-items:center;justify-content:center;z-index:10;background:linear-gradient(180deg,rgba(255,255,255,0.005),transparent)}
+#canvasShell{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:18px}
+canvas#mainCanvas{background:var(--canvas-bg);border-radius:12px;box-shadow:var(--soft-shadow);width:100%;height:100%;max-width:3840px;max-height:2160px;touch-action:none;display:block}
+
+/* Timeline / frames redesign */
+#timeline{position:absolute;left:0;right:0;bottom:0;height:160px;background:linear-gradient(180deg,#020203,#060607);border-top:1px solid rgba(255,255,255,0.02);padding:10px 12px;display:flex;flex-direction:column;gap:8px;z-index:50}
+.timeline-header{display:flex;justify-content:space-between;align-items:center}
+.timeline-header .left{display:flex;align-items:center;gap:12px}
+.fps-input{width:70px;padding:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:transparent;color:var(--text)}
+.timeline-tools{display:flex;gap:8px;align-items:center}
+.btn.small{padding:6px 10px;font-size:12px}
+.btn.small.danger{background:linear-gradient(180deg,#3a0b0b,#4a0f0f);border-color:rgba(255,0,0,0.2)}
+#framesScroller{overflow-x:auto;overflow-y:hidden;padding-bottom:4px}
+.frames-grid{display:flex;gap:12px;padding:4px;align-items:flex-end}
+.frame-thumb{width:120px;height:90px;border-radius:8px;background:#0b0c0e;border:2px solid rgba(255,255,255,0.05);position:relative;cursor:pointer;flex-shrink:0;overflow:hidden;transition:border-color .18s,transform .12s}
+.frame-thumb:hover{border-color:var(--accent);transform:translateY(-2px)}
+.frame-thumb.active{border-color:var(--accent);box-shadow:0 0 10px rgba(74,139,255,0.35)}
+.frame-thumb canvas{width:100%;height:100%;display:block}
+.frame-actions{position:absolute;top:6px;right:6px;display:flex;gap:6px;opacity:0;transition:opacity .18s}
+.frame-thumb:hover .frame-actions{opacity:1}
+.frame-action-btn{background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.06);padding:6px;border-radius:6px;font-size:12px;cursor:pointer;color:var(--text)}
+.frame-index{position:absolute;bottom:6px;left:6px;background:rgba(0,0,0,0.45);padding:4px 6px;border-radius:6px;font-size:12px;color:#cfe0ff}
+.frame-duration{position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,0.45);padding:4px 6px;border-radius:6px;font-size:11px;color:var(--muted)}
+.scrubber{height:6px;background:rgba(255,255,255,0.02);border-radius:6px;position:relative;margin-top:6px}
+.scrubber .progress{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0;border-radius:6px}
+.scrubber .handle{position:absolute;top:-6px;width:12px;height:18px;border-radius:4px;background:var(--accent);right:0;transform:translateX(50%);cursor:pointer;box-shadow:0 6px 14px rgba(74,139,255,0.18)}
+.small-muted{font-size:12px;color:var(--muted)}
+@media (max-width:1000px){:root{--sidebar-w:320px}#sidebar{width:var(--sidebar-w)}.frame-thumb{width:96px;height:72px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topBar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button id="toggleSidebar" class="btn icon" aria-expanded="false" title="Toggle Sidebar" aria-controls="sidebar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <div class="brand">ProAnimate</div>
+    </div>
+
+    <div class="header-actions" role="toolbar" aria-label="Top actions">
+      <button id="undoBtn" class="btn" title="Undo (Ctrl/Cmd+Z)">Undo</button>
+      <button id="redoBtn" class="btn" title="Redo (Ctrl/Cmd+Y)">Redo</button>
+      <button id="btnClear" class="btn" title="Clear canvas">Clear</button>
+
+      <!-- Export buttons moved to top -->
+      <button id="exportAllGIF" class="btn">Export GIF</button>
+      <button id="exportAllWEBM" class="btn">Export WebM</button>
+    </div>
+  </header>
+
+  <aside id="sidebar" aria-hidden="true" role="complementary" aria-label="Tool sidebar">
+    <div class="sidebar-inner">
+      <section class="panel" aria-label="Tools">
+        <h3>Tools</h3>
+        <div class="tools" role="toolbar" aria-label="Drawing tools">
+          <button class="tool active" data-tool="brush" title="Brush" aria-pressed="true" tabindex="0">Brush</button>
+          <button class="tool" data-tool="fill" title="Fill" tabindex="0">Fill</button>
+          <button class="tool" data-tool="eraser" title="Eraser" tabindex="0">Eraser</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Color and Brush">
+        <h3>Color & Brush</h3>
+        <div class="color-row">
+          <input type="color" id="colorPicker" value="#ff4a4a" aria-label="Color picker">
+          <input type="text" id="hexInput" value="#ff4a4a" aria-label="Hex color input">
+        </div>
+
+        <div style="margin-top:14px">
+          <h3 style="margin:0 0 8px;font-size:12px;color:var(--muted)">Recently Used</h3>
+          <div id="recentColors" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+        </div>
+
+        <div class="slider-row" style="margin-top:12px">
+          <label>Size</label>
+          <input type="range" id="sizeSlider" min="1" max="300" value="18" aria-label="Brush size">
+        </div>
+
+        <div class="slider-row">
+          <label>Opacity</label>
+          <input type="range" id="opacitySlider" min="0.01" max="1" step="0.01" value="1" aria-label="Brush opacity">
+        </div>
+
+        <div style="margin-top:12px">
+          <label class="small">Gap Radius</label>
+          <input id="gapRadius" type="range" min="0" max="30" value="4" style="width:100%;margin-top:8px" aria-label="Gap radius">
+          <div class="muted" style="margin-top:6px">Current: <strong id="gapValue">4</strong> px</div>
+        </div>
+
+        <div style="margin-top:12px">
+          <h3 style="margin:12px 0 8px;font-size:12px;color:var(--muted)">Presets</h3>
+          <div class="presets" id="presets">
+            <button class="preset" data-size="4" data-opacity="1">Fine</button>
+            <button class="preset" data-size="18" data-opacity="1">Sketch</button>
+            <button class="preset" data-size="48" data-opacity="0.9">Paint</button>
+            <button class="preset" data-size="120" data-opacity="0.6">Big Soft</button>
+            <button class="preset" data-size="220" data-opacity="0.35">Massive</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Reference">
+        <h3>Reference</h3>
+        <input type="file" id="refInput" accept="image/*" aria-label="Load reference image">
+        <div class="ref-preview" id="refPreview"><span class="muted">No reference loaded</span></div>
+        <div class="muted" style="margin-top:8px">Drag an image here or click to load. Reference is non-destructive.</div>
+      </section>
+<section class="panel" aria-label="View Controls">
+  <h3>View Controls</h3>
+  <div class="slider-row">
+    <label>Zoom</label>
+    <input type="range" id="zoomSlider" min="0.25" max="4" step="0.05" value="1" aria-label="Zoom level">
+  </div>
+  <div class="slider-row">
+    <label>Rotate</label>
+    <input type="range" id="rotateSlider" min="0" max="360" step="1" value="0" aria-label="Rotation angle">
+  </div>
+</section>
+
+      <section class="panel" aria-label="Advanced">
+        <h3>Advanced</h3>
+        <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+          <button id="btnToggleSmoothing" class="btn">Smoothing: Off</button>
+          <button id="btnTogglePressure" class="btn">Pressure: On</button>
+          <button id="btnToggleStamping" class="btn">Stamping: Off</button>
+        </div>
+        <div class="muted">Toggle stamping to switch between stamped circles (legacy) and continuous strokes (smooth transparency).</div>
+      </section>
+    </div>
+  </aside>
+
+  <div id="canvasContainer">
+    <div id="canvasShell">
+      <canvas id="mainCanvas" width="3200" height="2000" aria-label="drawing canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Redesigned timeline -->
+  <div id="timeline">
+    <div class="timeline-header">
+      <div class="left">
+        <h3 style="margin:0;color:var(--muted)">Frames</h3>
+        <label class="small-muted">FPS</label>
+        <input id="fpsInput" type="number" min="1" max="120" value="12" class="fps-input" aria-label="Frames per second">
+        <label style="margin-left:12px" class="small-muted">Onion Skin</label>
+        <button id="btnToggleOnion" class="btn small">Off</button>
+      </div>
+
+      <div class="timeline-tools">
+        <button id="btnAddFrame" class="btn small">+ Frame</button>
+        <button id="btnDuplicateFrame" class="btn small">Duplicate</button>
+        <button id="btnDeleteFrame" class="btn small danger">Delete</button>
+        <button id="btnPlay" class="btn small">Play</button>
+        <button id="btnStop" class="btn small">Stop</button>
+      </div>
+    </div>
+
+    <div id="framesScroller">
+      <div id="framesContainer" class="frames-grid" aria-live="polite"></div>
+    </div>
+
+    <div class="scrubber" id="scrubber" aria-hidden="false">
+      <div class="progress" id="scrubberProgress"></div>
+      <div class="handle" id="scrubberHandle" draggable="false" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Elements & state */
+const sidebar = document.getElementById('sidebar');
+const toggleSidebarBtn = document.getElementById('toggleSidebar');
+const undoBtn = document.getElementById('undoBtn');
+const redoBtn = document.getElementById('redoBtn');
+const btnClear = document.getElementById('btnClear');
+const colorPicker = document.getElementById('colorPicker');
+const hexInput = document.getElementById('hexInput');
+const sizeSlider = document.getElementById('sizeSlider');
+const opacitySlider = document.getElementById('opacitySlider');
+const gapRadiusInput = document.getElementById('gapRadius');
+const gapValue = document.getElementById('gapValue');
+const refInput = document.getElementById('refInput');
+const refPreview = document.getElementById('refPreview');
+const recentColorsContainer = document.getElementById('recentColors');
+
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d', { alpha: true });
+
+let strokeLayer = document.createElement('canvas');
+let strokeCtx = strokeLayer.getContext('2d', { alpha: true });
+
+const framesContainer = document.getElementById('framesContainer');
+const btnAddFrame = document.getElementById('btnAddFrame');
+const btnDuplicateFrame = document.getElementById('btnDuplicateFrame');
+const btnDeleteFrame = document.getElementById('btnDeleteFrame');
+const btnPlay = document.getElementById('btnPlay');
+const btnStop = document.getElementById('btnStop');
+const fpsInput = document.getElementById('fpsInput');
+const exportAllGIFBtn = document.getElementById('exportAllGIF');
+const exportAllWEBMBtn = document.getElementById('exportAllWEBM');
+const btnToggleSmoothing = document.getElementById('btnToggleSmoothing');
+const btnTogglePressure = document.getElementById('btnTogglePressure');
+const btnToggleStamping = document.getElementById('btnToggleStamping');
+const btnToggleOnion = document.getElementById('btnToggleOnion');
+
+const scrubber = document.getElementById('scrubber');
+const scrubberProgress = document.getElementById('scrubberProgress');
+const scrubberHandle = document.getElementById('scrubberHandle');
+let zoomLevel = 1.0;
+let rotationAngle = 0;
+let currentTool = 'brush';
+let drawing = false;
+let lastX = 0, lastY = 0;
+let isFilling = false;
+let isPlaying = false;
+let playTimer = null;
+let pointerPressure = 0.5;
+let smoothingEnabled = false;
+let pressureEnabled = true;
+let stampingEnabled = false;
+let onionSkinEnabled = false;
+let recentColors = [];
+const MAX_RECENT_COLORS = 10;
+
+/* History */
+const MAX_HISTORY = 160;
+let undoStack = [];
+let redoStack = [];
+
+/* Frames */
+const frames = [];
+let currentFrameIndex = 0;
+
+/* Helpers: recent colors */
+function addColorToRecent(hex) {
+  if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return;
+  const idx = recentColors.indexOf(hex);
+  if (idx !== -1) recentColors.splice(idx, 1);
+  recentColors.unshift(hex);
+  if (recentColors.length > MAX_RECENT_COLORS) recentColors.pop();
+  renderRecentColors();
+}
+function renderRecentColors() {
+  recentColorsContainer.innerHTML = "";
+  recentColors.forEach(color => {
+    const box = document.createElement("div");
+    box.className = "recent-color-box";
+    box.style.background = color;
+    box.title = color;
+    box.addEventListener("click", () => {
+      colorPicker.value = color;
+      hexInput.value = color;
+    });
+    recentColorsContainer.appendChild(box);
+  });
+}
+
+/* Sidebar toggle */
+toggleSidebarBtn.addEventListener('click', () => {
+  const isOpen = sidebar.classList.toggle('open');
+  toggleSidebarBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  sidebar.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+});
+
+/* Canvas sizing */
+function resizeCanvasToContainer() {
+  const shell = document.getElementById('canvasShell');
+  const rect = shell.getBoundingClientRect();
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const logicalW = Math.min(3840, Math.max(800, Math.round(rect.width)));
+  const logicalH = Math.min(2160, Math.max(600, Math.round(rect.height)));
+
+  // preserve main canvas content
+  const tmp = document.createElement('canvas');
+  tmp.width = canvas.width;
+  tmp.height = canvas.height;
+  tmp.getContext('2d').drawImage(canvas, 0, 0);
+
+  canvas.style.width = logicalW + 'px';
+  canvas.style.height = logicalH + 'px';
+  canvas.width = logicalW * dpr;
+  canvas.height = logicalH * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.drawImage(tmp, 0, 0, tmp.width / dpr, tmp.height / dpr);
+
+  // resize stroke layer to match main canvas
+  strokeLayer.width = canvas.width;
+  strokeLayer.height = canvas.height;
+  strokeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  strokeCtx.clearRect(0, 0, strokeLayer.width, strokeLayer.height);
+
+  // ensure existing frames canvases match new size
+  frames.forEach(f => {
+    const c = f.canvas;
+    if (c.width !== canvas.width || c.height !== canvas.height) {
+      const tmpc = document.createElement('canvas');
+      tmpc.width = canvas.width;
+      tmpc.height = canvas.height;
+      const tctx = tmpc.getContext('2d');
+      tctx.fillStyle = "#ffffff";
+      tctx.fillRect(0,0,tmpc.width,tmpc.height);
+      tctx.drawImage(c, 0, 0, tmpc.width, tmpc.height);
+      f.canvas = tmpc;
+    }
+  });
+}
+window.addEventListener('resize', resizeCanvasToContainer);
+resizeCanvasToContainer();
+
+/* History helpers */
+function serializeFrames(framesArr) {
+  return framesArr.map(f => {
+    const c = document.createElement('canvas');
+    c.width = f.canvas.width;
+    c.height = f.canvas.height;
+    c.getContext('2d').drawImage(f.canvas, 0, 0);
+    return c.getContext('2d').getImageData(0, 0, c.width, c.height);
+  });
+}
+function restoreFramesFromSerialized(serialized) {
+  return serialized.map(imgData => {
+    const c = document.createElement('canvas');
+    c.width = imgData.width;
+    c.height = imgData.height;
+    c.getContext('2d').putImageData(imgData, 0, 0);
+    return { canvas: c, duration: 1000 / parseInt(fpsInput.value || 12, 10) };
+  });
+}
+function updateUndoRedoButtons() {
+  undoBtn.disabled = undoStack.length === 0;
+  redoBtn.disabled = redoStack.length === 0;
+}
+function pushHistoryImmediate() {
+  try {
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const framesSerialized = serializeFrames(frames);
+    undoStack.push({
+      imageData: new ImageData(new Uint8ClampedArray(img.data), img.width, img.height),
+      frames: framesSerialized,
+      currentFrameIndex
+    });
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack = [];
+    updateUndoRedoButtons();
+  } catch (e) { console.warn('pushHistoryImmediate failed', e); }
+}
+let drawIdleTimer = null;
+const DRAW_IDLE_MS = 300;
+function scheduleGroupedSnapshot() {
+  if (drawIdleTimer) clearTimeout(drawIdleTimer);
+  drawIdleTimer = setTimeout(() => {
+    pushHistoryImmediate();
+    drawIdleTimer = null;
+  }, DRAW_IDLE_MS);
+}
+function restoreStateFromHistory(entry) {
+  if (!entry) return;
+  try { ctx.putImageData(entry.imageData, 0, 0); } catch (e) { console.warn('putImageData failed', e); }
+  frames.length = 0;
+  const restored = restoreFramesFromSerialized(entry.frames);
+  restored.forEach(r => frames.push(r));
+  currentFrameIndex = Math.min(entry.currentFrameIndex, frames.length - 1);
+  if (currentFrameIndex < 0 && frames.length) currentFrameIndex = 0;
+  if (!frames.length) {
+    frames.push(createFrameFromCurrent());
+    currentFrameIndex = 0;
+  }
+  renderFramesUI();
+}
+function undo() {
+  if (!undoStack.length) return;
+  try {
+    const curImg = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const curFrames = serializeFrames(frames);
+    redoStack.push({
+      imageData: new ImageData(new Uint8ClampedArray(curImg.data), curImg.width, curImg.height),
+      frames: curFrames,
+      currentFrameIndex
+    });
+    const last = undoStack.pop();
+    restoreStateFromHistory(last);
+    updateUndoRedoButtons();
+  } catch (e) { console.warn('undo failed', e); }
+}
+function redo() {
+  if (!redoStack.length) return;
+  try {
+    const curImg = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const curFrames = serializeFrames(frames);
+    undoStack.push({
+      imageData: new ImageData(new Uint8ClampedArray(curImg.data), curImg.width, curImg.height),
+      frames: curFrames,
+      currentFrameIndex
+    });
+    const next = redoStack.pop();
+    restoreStateFromHistory(next);
+    updateUndoRedoButtons();
+  } catch (e) { console.warn('redo failed', e); }
+}
+undoBtn.addEventListener('click', undo);
+redoBtn.addEventListener('click', redo);
+
+/* Tool selection */
+document.querySelectorAll('.tool').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tool').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  currentTool = t.dataset.tool;
+  document.querySelectorAll('.tool').forEach(x => x.setAttribute('aria-pressed', x === t ? 'true' : 'false'));
+}));
+
+/* Color inputs */
+colorPicker.addEventListener('input', () => { hexInput.value = colorPicker.value; });
+hexInput.addEventListener('change', () => {
+  let v = hexInput.value.trim();
+  if (!v.startsWith('#')) v = "#" + v;
+  if (/^#[0-9A-Fa-f]{6}$/.test(v)) { colorPicker.value = v; hexInput.value = v; }
+  else { hexInput.value = colorPicker.value; }
+});
+
+/* Gap radius UI */
+gapRadiusInput.addEventListener('input', () => { gapValue.textContent = gapRadiusInput.value; });
+
+/* Presets */
+document.querySelectorAll('.preset').forEach(p => p.addEventListener('click', () => {
+  sizeSlider.value = p.dataset.size;
+  opacitySlider.value = p.dataset.opacity;
+}));
+
+/* Advanced toggles */
+btnToggleSmoothing.addEventListener('click', () => {
+  smoothingEnabled = !smoothingEnabled;
+  btnToggleSmoothing.textContent = 'Smoothing: ' + (smoothingEnabled ? 'On' : 'Off');
+});
+btnTogglePressure.addEventListener('click', () => {
+  pressureEnabled = !pressureEnabled;
+  btnTogglePressure.textContent = 'Pressure: ' + (pressureEnabled ? 'On' : 'Off');
+});
+btnToggleStamping.addEventListener('click', () => {
+  stampingEnabled = !stampingEnabled;
+  btnToggleStamping.textContent = 'Stamping: ' + (stampingEnabled ? 'On' : 'Off');
+});
+btnToggleOnion.addEventListener('click', () => {
+  onionSkinEnabled = !onionSkinEnabled;
+  btnToggleOnion.textContent = onionSkinEnabled ? 'On' : 'Off';
+});
+
+/* Frames management */
+function createFrameFromCurrent(durationMs) {
+  const off = document.createElement('canvas');
+  off.width = canvas.width;
+  off.height = canvas.height;
+  const offCtx = off.getContext('2d');
+  offCtx.save();
+  offCtx.setTransform(1,0,0,1,0,0);
+  offCtx.fillStyle = "#ffffff";
+  offCtx.fillRect(0,0,off.width,off.height);
+  offCtx.restore();
+  offCtx.drawImage(canvas, 0, 0);
+  return { canvas: off, duration: durationMs || Math.round(1000 / Math.max(1, parseInt(fpsInput.value || 12, 10))) };
+}
+
+function renderFramesUI() {
+  framesContainer.innerHTML = "";
+  frames.forEach((frame, idx) => {
+    const thumb = document.createElement('div');
+    thumb.className = 'frame-thumb' + (idx === currentFrameIndex ? ' active' : '');
+    thumb.setAttribute('draggable', 'true');
+    thumb.dataset.index = idx;
+
+    // thumbnail canvas
+    const thumbCanvas = document.createElement('canvas');
+    thumbCanvas.width = 120; thumbCanvas.height = 90;
+    const tctx = thumbCanvas.getContext('2d');
+    tctx.imageSmoothingEnabled = true;
+    tctx.save();
+    tctx.setTransform(1,0,0,1,0,0);
+    tctx.fillStyle = "#ffffff";
+    tctx.fillRect(0,0,thumbCanvas.width,thumbCanvas.height);
+    tctx.restore();
+    try { tctx.drawImage(frame.canvas, 0, 0, thumbCanvas.width, thumbCanvas.height); } catch(e){}
+    thumb.appendChild(thumbCanvas);
+
+    // actions (duplicate/delete)
+    const actions = document.createElement('div');
+    actions.className = 'frame-actions';
+    const dupBtn = document.createElement('button');
+    dupBtn.className = 'frame-action-btn';
+    dupBtn.title = 'Duplicate';
+    dupBtn.innerHTML = '⧉';
+    dupBtn.addEventListener('click', (ev) => { ev.stopPropagation(); duplicateFrame(idx); });
+    const delBtn = document.createElement('button');
+    delBtn.className = 'frame-action-btn';
+    delBtn.title = 'Delete';
+    delBtn.innerHTML = '✕';
+    delBtn.addEventListener('click', (ev) => { ev.stopPropagation(); deleteFrame(idx); });
+    actions.appendChild(dupBtn);
+    actions.appendChild(delBtn);
+    thumb.appendChild(actions);
+
+    // index label
+    const label = document.createElement('div');
+    label.className = 'frame-index';
+    label.textContent = idx + 1;
+    thumb.appendChild(label);
+
+    // duration label (ms)
+    const dur = document.createElement('div');
+    dur.className = 'frame-duration';
+    dur.textContent = Math.round(frame.duration) + ' ms';
+    thumb.appendChild(dur);
+
+    // click to load
+    thumb.addEventListener('click', () => {
+      if (isPlaying || isFilling) return;
+      loadFrameToMainCanvas(idx);
+    });
+
+    // drag & drop handlers
+    thumb.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', String(idx));
+      thumb.classList.add('dragging');
+    });
+    thumb.addEventListener('dragend', (e) => {
+      thumb.classList.remove('dragging');
+    });
+    thumb.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      thumb.classList.add('drag-over');
+    });
+    thumb.addEventListener('dragleave', () => {
+      thumb.classList.remove('drag-over');
+    });
+    thumb.addEventListener('drop', (e) => {
+      e.preventDefault();
+      thumb.classList.remove('drag-over');
+      const from = parseInt(e.dataTransfer.getData('text/plain'), 10);
+      const to = idx;
+      if (!isNaN(from) && from !== to) {
+        reorderFrames(from, to);
+      }
+    });
+
+    // right-click to edit duration
+    thumb.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault();
+      const newMs = prompt('Frame duration in ms', String(frame.duration));
+      if (newMs !== null) {
+        const v = parseInt(newMs, 10);
+        if (!isNaN(v) && v > 0) {
+          frame.duration = v;
+          renderFramesUI();
+        }
+      }
+    });
+
+    framesContainer.appendChild(thumb);
+  });
+
+  // update scrubber
+  updateScrubber();
+}
+
+/* Frame operations */
+function addFrame() {
+  if (isPlaying || isFilling) return;
+  pushHistoryImmediate();
+  const newFrame = createFrameFromCurrent();
+  frames.push(newFrame);
+  currentFrameIndex = frames.length - 1;
+  renderFramesUI();
+  pushHistoryImmediate();
+}
+function duplicateFrame(index) {
+  if (isPlaying || isFilling) return;
+  pushHistoryImmediate();
+  const src = frames[index];
+  const copyCanvas = document.createElement('canvas');
+  copyCanvas.width = src.canvas.width;
+  copyCanvas.height = src.canvas.height;
+  copyCanvas.getContext('2d').drawImage(src.canvas, 0, 0);
+  frames.splice(index + 1, 0, { canvas: copyCanvas, duration: src.duration });
+  currentFrameIndex = index + 1;
+  renderFramesUI();
+  pushHistoryImmediate();
+}
+function deleteFrame(index) {
+  if (isPlaying || isFilling) return;
+  if (frames.length <= 1) { snapshotClearCanvas(); return; }
+  pushHistoryImmediate();
+  frames.splice(index, 1);
+  if (currentFrameIndex >= frames.length) currentFrameIndex = frames.length - 1;
+  loadFrameToMainCanvas(currentFrameIndex);
+  renderFramesUI();
+  pushHistoryImmediate();
+}
+function reorderFrames(from, to) {
+  if (from === to) return;
+  pushHistoryImmediate();
+  const item = frames.splice(from, 1)[0];
+  frames.splice(to, 0, item);
+  currentFrameIndex = to;
+  renderFramesUI();
+  pushHistoryImmediate();
+}
+function applyCanvasTransform() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.scale(zoomLevel, zoomLevel);
+  ctx.rotate((rotationAngle * Math.PI) / 180);
+  ctx.translate(-canvas.width / 2, -canvas.height / 2);
+}
+function loadFrameToMainCanvas(index) {
+  const frame = frames[index];
+  if (!frame) return;
+  ctx.save();
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.restore();
+
+  if (onionSkinEnabled) {
+    // draw previous frame faintly
+    const prev = frames[index - 1];
+    if (prev) {
+      ctx.save();
+      ctx.globalAlpha = 0.25;
+      ctx.drawImage(prev.canvas, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  ctx.drawImage(frame.canvas, 0, 0);
+  currentFrameIndex = index;
+  renderFramesUI();
+  pushHistoryImmediate();
+}
+function updateCurrentFrameFromCanvas() {
+  if (!frames.length) return;
+  const frame = frames[currentFrameIndex];
+  const fctx = frame.canvas.getContext('2d');
+  fctx.save();
+  fctx.setTransform(1,0,0,1,0,0);
+  fctx.fillStyle = "#ffffff";
+  fctx.fillRect(0,0,frame.canvas.width,frame.canvas.height);
+  fctx.restore();
+  fctx.drawImage(canvas, 0, 0);
+  renderFramesUI();
+}
+
+/* Clear snapshot */
+function snapshotClearCanvas() {
+  pushHistoryImmediate();
+  ctx.save();
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.restore();
+  updateCurrentFrameFromCanvas();
+  pushHistoryImmediate();
+}
+btnClear.addEventListener('click', snapshotClearCanvas);
+
+/* initialize frames */
+frames.push(createFrameFromCurrent());
+currentFrameIndex = 0;
+renderFramesUI();
+
+/* Pointer helpers */
+function getCanvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = (e.touches ? e.touches[0].clientX : (e.clientX !== undefined ? e.clientX : e.x));
+  const clientY = (e.touches ? e.touches[0].clientY : (e.clientY !== undefined ? e.clientY : e.y));
+  const x = (clientX - rect.left) * (canvas.width / rect.width);
+  const y = (clientY - rect.top) * (canvas.height / rect.height);
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  return { x: x / dpr, y: y / dpr };
+}
+function lerp(a,b,t){return a + (b-a)*t}
+
+/* Brush implementation (fixed and corrected) */
+function beginStroke(x, y, pressure = 0.5) {
+  lastX = x; lastY = y;
+  pointerPressure = pressure;
+
+  // Clear stroke layer for this stroke
+  strokeCtx.save();
+  strokeCtx.setTransform(1,0,0,1,0,0);
+  strokeCtx.clearRect(0, 0, strokeLayer.width, strokeLayer.height);
+  strokeCtx.restore();
+
+  strokeCtx.save();
+  strokeCtx.globalCompositeOperation = "source-over";
+strokeCtx.globalAlpha = parseFloat(opacitySlider.value);
+  strokeCtx.strokeStyle = colorPicker.value;
+  strokeCtx.fillStyle = colorPicker.value;
+  strokeCtx.lineCap = "round";
+  strokeCtx.lineJoin = "round";
+  strokeCtx.beginPath();
+  strokeCtx.moveTo(x, y);
+
+  // capture snapshot for preview
+  try {
+    beginStroke._snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  } catch (e) {
+    beginStroke._snapshot = null;
+  }
+}
+
+function strokeTo(x, y, pressure = 0.5) {
+  const baseSize = parseInt(sizeSlider.value, 10);
+  const size = Math.max(1, baseSize * (pressureEnabled ? (0.5 + pressure * 0.9) : 1));
+  strokeCtx.lineWidth = size;
+
+  if (stampingEnabled) {
+    const alpha = parseFloat(opacitySlider.value);
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = colorPicker.value;
+    ctx.beginPath();
+    ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.closePath();
+    ctx.restore();
+    lastX = x; lastY = y;
+  } else {
+    if (smoothingEnabled) {
+      const midX = (lastX + x) / 2;
+      const midY = (lastY + y) / 2;
+      strokeCtx.quadraticCurveTo(lastX, lastY, midX, midY);
+      strokeCtx.stroke();
+      lastX = lerp(lastX, x, 0.6);
+      lastY = lerp(lastY, y, 0.6);
+    } else {
+      strokeCtx.lineTo(x, y);
+      strokeCtx.stroke();
+      lastX = x; lastY = y;
+    }
+
+    // preview: restore snapshot then draw strokeLayer
+   // restore snapshot then draw strokeLayer as preview with correct opacity
+if (beginStroke._snapshot) {
+  ctx.putImageData(beginStroke._snapshot, 0, 0);
+  ctx.save();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = parseFloat(opacitySlider.value); // use actual opacity
+  ctx.drawImage(strokeLayer, 0, 0);
+  ctx.restore();
+} else {
+  ctx.save();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = parseFloat(opacitySlider.value);
+  ctx.drawImage(strokeLayer, 0, 0);
+  ctx.restore();
+}
+  }
+  pointerPressure = pressure;
+}
+
+function endStroke() {
+  if (!stampingEnabled) {
+    const alpha = parseFloat(opacitySlider.value);
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(strokeLayer, 0, 0);
+    ctx.restore();
+
+    beginStroke._snapshot = null;
+    strokeCtx.save();
+    strokeCtx.setTransform(1,0,0,1,0,0);
+    strokeCtx.clearRect(0, 0, strokeLayer.width, strokeLayer.height);
+    strokeCtx.restore();
+  }
+
+  try { strokeCtx.closePath(); } catch(e){}
+  try { strokeCtx.restore(); } catch(e){}
+  scheduleGroupedSnapshot();
+  updateCurrentFrameFromCanvas();
+  addColorToRecent(colorPicker.value);
+}
+
+/* Pointer events */
+canvas.addEventListener('pointerdown', e => {
+  if (isPlaying || isFilling) return;
+  canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+  const pos = getCanvasPos(e);
+  const pressure = e.pressure !== undefined ? e.pressure : 0.5;
+  if (currentTool === 'fill') {
+    const gapRadius = parseInt(gapRadiusInput.value, 10);
+    isFilling = true;
+    pushHistoryImmediate();
+    const hexAtFill = colorPicker.value;
+    setTimeout(() => {
+      robustFill(Math.floor(pos.x), Math.floor(pos.y), colorPicker.value, 40, gapRadius, hexAtFill);
+    }, 0);
+    return;
+  }
+  drawing = true;
+  beginStroke(pos.x, pos.y, pressure);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drawing) return;
+  const pos = getCanvasPos(e);
+  const pressure = e.pressure !== undefined ? e.pressure : 0.5;
+  strokeTo(pos.x, pos.y, pressure);
+});
+canvas.addEventListener('pointerup', e => {
+  if (drawing) { drawing = false; endStroke(); }
+  try { canvas.releasePointerCapture && canvas.releasePointerCapture(e.pointerId); } catch(e){}
+});
+canvas.addEventListener('pointercancel', () => {
+  if (drawing) { drawing = false; endStroke(); }
+});
+
+/* Color/opacity helper */
+function hexToRgb(hex) {
+  const bigint = parseInt(hex.slice(1), 16);
+  return [(bigint >> 16) & 255, (bigint >> 8) & 255, bigint & 255];
+}
+
+/* Robust fill (kept similar but cleaned) */
+function parseRGBAString(rgba) {
+  if (rgba.startsWith('#')) {
+    const [r,g,b] = hexToRgb(rgba);
+    return [r,g,b,1];
+  }
+  const m = rgba.match(/rgba?\(\s*(\d+)[^\d]+(\d+)[^\d]+(\d+)[^\d,]*,?\s*([\d.]+)?\s*\)/);
+  if (!m) return [0,0,0,1];
+  return [parseInt(m[1]), parseInt(m[2]), parseInt(m[3]), m[4] === undefined ? 1 : parseFloat(m[4])];
+}
+
+function robustFill(startX, startY, fillStyle, tolerance = 40, gapRadius = 3, hexForRecent = null) {
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const sx = Math.floor(startX * dpr);
+  const sy = Math.floor(startY * dpr);
+  const w = canvas.width, h = canvas.height;
+  if (sx < 0 || sx >= w || sy < 0 || sy >= h) { isFilling = false; return; }
+  setTimeout(() => {
+    try {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+      const startIdx = (sy * w + sx) * 4;
+      const baseR = data[startIdx], baseG = data[startIdx+1], baseB = data[startIdx+2], baseA = data[startIdx+3];
+      const [fr,fg,fb,fa] = parseRGBAString(fillStyle);
+      const fillA255 = Math.round((fa !== undefined ? fa : 1) * 255);
+
+      if (Math.abs(baseR - fr) < 2 && Math.abs(baseG - fg) < 2 && Math.abs(baseB - fb) < 2 && Math.abs(baseA - fillA255) < 2) {
+        isFilling = false;
+        return;
+      }
+
+      function closeEnoughAtIndex(idx) {
+        const r = data[idx], g = data[idx+1], b = data[idx+2], a = data[idx+3];
+        const dr = Math.abs(r - baseR), dg = Math.abs(g - baseG), db = Math.abs(b - baseB), da = Math.abs(a - baseA);
+        return (dr + dg + db) * 0.6 + da * 0.4 < tolerance * 3;
+      }
+
+      const size = w * h;
+      const visitedCost = new Uint16Array(size);
+      visitedCost.fill(65535);
+      const buckets = [];
+      for (let i = 0; i <= gapRadius; i++) buckets.push([]);
+      const pushToBucket = (x, y, cost) => {
+        if (x < 0 || x >= w || y < 0 || y >= h) return;
+        const idx = y * w + x;
+        if (visitedCost[idx] <= cost) return;
+        visitedCost[idx] = cost;
+        buckets[cost].push(idx);
+      };
+
+      pushToBucket(sx, sy, 0);
+      const willFill = new Uint8Array(size);
+      let processed = 0;
+      for (let cost = 0; cost <= gapRadius; cost++) {
+        const bucket = buckets[cost];
+        while (bucket.length) {
+          const packed = bucket.pop();
+          const x = packed % w;
+          const y = Math.floor(packed / w);
+          const idx4 = (y * w + x) * 4;
+          if (!closeEnoughAtIndex(idx4)) {
+            if (cost === gapRadius) continue;
+            const nc = cost + 1;
+            if (x > 0) pushToBucket(x-1, y, nc);
+            if (x < w-1) pushToBucket(x+1, y, nc);
+            if (y > 0) pushToBucket(x, y-1, nc);
+            if (y < h-1) pushToBucket(x, y+1, nc);
+            continue;
+          }
+          willFill[y * w + x] = 1;
+          if (x > 0) pushToBucket(x-1, y, cost);
+          if (x < w-1) pushToBucket(x+1, y, cost);
+          if (y > 0) pushToBucket(x, y-1, cost);
+          if (y < h-1) pushToBucket(x, y+1, cost);
+          processed++;
+          if (processed > size) break;
+        }
+      }
+
+      // post-pass dilation to close thin gaps
+      const willFillCopy = new Uint8Array(willFill);
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          if (willFillCopy[i]) continue;
+          let neighborFilled = false;
+          for (let dy = -1; dy <= 1 && !neighborFilled; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              if (willFillCopy[(y + dy) * w + (x + dx)]) { neighborFilled = true; break; }
+            }
+          }
+          if (neighborFilled) willFill[i] = 1;
+        }
+      }
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (!willFill[i]) continue;
+          const idx4 = i * 4;
+          data[idx4] = fr;
+          data[idx4 + 1] = fg;
+          data[idx4 + 2] = fb;
+          data[idx4 + 3] = fillA255;
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+      if (hexForRecent) addColorToRecent(hexForRecent);
+    } catch (err) {
+      console.warn('robustFill error', err);
+    } finally {
+      isFilling = false;
+      pushHistoryImmediate();
+      updateCurrentFrameFromCanvas();
+    }
+  }, 0);
+}
+
+/* Play / Stop implementation (respects per-frame durations) */
+function playAnimation() {
+  if (isPlaying || frames.length === 0) return;
+  isPlaying = true;
+  btnPlay.disabled = true;
+  btnStop.disabled = false;
+  let idx = 0;
+  const runNext = () => {
+    if (!isPlaying) return;
+    loadFrameToMainCanvas(idx);
+    updateScrubberPositionByIndex(idx);
+    const duration = frames[idx] && frames[idx].duration ? frames[idx].duration : Math.round(1000 / Math.max(1, parseInt(fpsInput.value || 12, 10)));
+    idx = (idx + 1) % frames.length;
+    playTimer = setTimeout(runNext, duration);
+  };
+  runNext();
+}
+function stopAnimation() {
+  isPlaying = false;
+  btnPlay.disabled = false;
+  btnStop.disabled = true;
+  if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+}
+btnPlay.addEventListener('click', playAnimation);
+btnStop.addEventListener('click', stopAnimation);
+
+/* Scrubber helpers */
+function totalAnimationDuration() {
+  return frames.reduce((s,f) => s + (f.duration || Math.round(1000 / Math.max(1, parseInt(fpsInput.value || 12, 10)))), 0);
+}
+function updateScrubber() {
+  const total = totalAnimationDuration();
+  if (total <= 0) {
+    scrubberProgress.style.width = '0%';
+    scrubberHandle.style.left = '0%';
+    return;
+  }
+  // position at current frame start
+  let elapsed = 0;
+  for (let i = 0; i < currentFrameIndex; i++) elapsed += frames[i].duration || 0;
+  const pct = Math.min(1, elapsed / total) * 100;
+  scrubberProgress.style.width = pct + '%';
+  scrubberHandle.style.left = pct + '%';
+  scrubberHandle.setAttribute('aria-valuenow', String(Math.round(pct)));
+}
+function updateScrubberPositionByIndex(index) {
+  currentFrameIndex = index;
+  updateScrubber();
+}
+
+/* Scrubber click to jump */
+scrubber.addEventListener('click', (e) => {
+  const rect = scrubber.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const pct = Math.max(0, Math.min(1, x / rect.width));
+  const total = totalAnimationDuration();
+  let target = pct * total;
+  let acc = 0;
+  for (let i = 0; i < frames.length; i++) {
+    acc += frames[i].duration || 0;
+    if (target <= acc) {
+      loadFrameToMainCanvas(i);
+      break;
+    }
+  }
+});
+
+/* Export placeholders */
+exportAllGIFBtn.addEventListener('click', () => { alert('Export GIF not implemented in this demo.'); });
+exportAllWEBMBtn.addEventListener('click', () => { alert('Export WebM not implemented in this demo.'); });
+
+/* Reference image loader */
+refInput.addEventListener('change', (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  refPreview.innerHTML = "";
+  const img = document.createElement('img');
+  img.src = url;
+  img.style.maxWidth = '100%';
+  img.style.maxHeight = '100%';
+  img.onload = () => { URL.revokeObjectURL(url); };
+  refPreview.appendChild(img);
+});
+
+/* Keyboard shortcuts */
+window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
+  if (e.key === ' ' && !e.target.matches('input,textarea')) { // space toggles play/stop
+    e.preventDefault();
+    if (isPlaying) stopAnimation(); else playAnimation();
+  }
+});
+
+/* Small fixes for older code artifacts */
+hexInput.addEventListener('blur', () => {
+  let v = hexInput.value.trim();
+  if (!v.startsWith('#')) v = "#" + v;
+  if (/^#[0-9A-Fa-f]{6}$/.test(v)) { hexInput.value = v; colorPicker.value = v; }
+  else { hexInput.value = colorPicker.value; }
+});
+
+/* Ensure initial UI state */
+btnStop.disabled = true;
+updateUndoRedoButtons();
+renderFramesUI();
+</script>
+</body>
+</html>
